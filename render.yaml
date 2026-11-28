@@ -1,0 +1,106 @@
+# Render Blueprint for the DevLance API, background worker and PostgreSQL database.
+# Plan IDs and prices were checked against render.com docs/pricing on 2026-11-28 (estimates; confirm
+# in the dashboard before approving): API 0.5c-512mb ≈ $7/mo, worker 1c-2g ≈ $25/mo (ClamAV needs
+# ~1.5 GB), Postgres 0.1c-256mb ≈ $6/mo. Region: Singapore (closest to India).
+#
+# Secrets marked `sync: false` are entered by the owner in the Render dashboard when the Blueprint
+# is applied. They are never committed or shared in chat.
+
+databases:
+  - name: devlance-db
+    plan: 0.1c-256mb
+    region: singapore
+    databaseName: devlance
+    postgresMajorVersion: '17'
+    # Private networking only: no public internet access to the database.
+    ipAllowList: []
+
+services:
+  - type: web
+    name: devlance-api
+    runtime: docker
+    plan: 0.5c-512mb
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: node dist/server.js
+    # Migrations and the job-queue schema run before each deploy, with migrator credentials.
+    # Bucket CORS for R2 is set once in the Cloudflare dashboard (docs/deployment.md).
+    preDeployCommand: npm run db:deploy:prod
+    healthCheckPath: /api/v1/health/ready
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      # Browser -> Vercel rewrite -> Render proxy -> API. Verify req.ip after the first deploy.
+      - key: TRUST_PROXY_HOPS
+        value: '2'
+      - key: API_PUBLIC_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: MIGRATION_DATABASE_URL
+        sync: false
+      - key: WORKER_DATABASE_URL
+        sync: false
+      - fromGroup: devlance-shared
+
+  - type: worker
+    name: devlance-worker
+    runtime: docker
+    plan: 1c-2g
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      - key: API_PUBLIC_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: WORKER_DATABASE_URL
+        sync: false
+      - fromGroup: devlance-shared
+
+envVarGroups:
+  - name: devlance-shared
+    envVars:
+      # Generated once by Render and shared by the API and worker; never committed.
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_PUBLIC_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        value: auto
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_FORCE_PATH_STYLE
+        value: 'true'
+      # No owned domain: email goes out through a dedicated Gmail account over SMTP with TLS,
+      # e.g. smtps://<address>:<app-password>@smtp.gmail.com:465 (entered in the dashboard only).
+      - key: EMAIL_TRANSPORT
+        value: smtp
+      - key: SMTP_URL
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: CLAMAV_HOST
+        value: 127.0.0.1
+      - key: CLAMAV_PORT
+        value: '3310'

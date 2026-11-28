@@ -36,7 +36,9 @@ export function useRealtimeConnection(enabled: boolean) {
     const socket = io(SOCKET_URL, {
       path: '/socket.io',
       withCredentials: true,
-      transports: ['websocket'],
+      // Long-polling first, then upgrade to WebSocket where the path allows it. The hosted site
+      // reaches the API through a Vercel rewrite, which carries polling but not WebSockets.
+      transports: ['polling', 'websocket'],
       reconnectionDelay: 1_000,
       reconnectionDelayMax: 15_000,
     });

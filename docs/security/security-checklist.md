@@ -44,7 +44,7 @@ recommended before public launch.
 
 | Control | Location | Evidence | Result |
 |---|---|---|---|
-| Security headers (CSP `default-src 'none'`, nosniff, DENY, no-referrer, Permissions-Policy, HSTS in prod) | `middleware/security.ts`; web `public/_headers` | `security.test.ts` › headers | PASS (API) / PENDING (web CSP on deployed site) |
+| Security headers (CSP `default-src 'none'`, nosniff, DENY, no-referrer, Permissions-Policy, HSTS in prod) | `middleware/security.ts`; web `vercel.json` headers | `security.test.ts` › headers | PASS (API) / PENDING (web CSP on deployed site) |
 | CSRF (Origin allowlist, Fetch Metadata, JSON-only) | `middleware/security.ts` | foreign origin 403, cross-site 403, text/plain 415 | PASS |
 | CORS (single origin, credentials) | `middleware/security.ts` | preflight tests | PASS |
 | Rate limiting (shared Postgres store; per user/IP) | `middleware/rate-limit.ts`, Better Auth DB limiter | 7 rapid failed sign-ins → `401 401 401 401 401 429 429` (curl, 2026-11-28); daily proposal limit test (201, 201, 422) | PASS |

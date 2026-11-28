@@ -60,11 +60,20 @@ const schema = z
           ctx.addIssue({ code: 'custom', path: [key], message: 'must use https in production' });
         }
       }
-      if (env.EMAIL_TRANSPORT !== 'resend') {
+      // Production email: Resend (needs an owned domain) or SMTP over implicit TLS (smtps://), e.g.
+      // a dedicated Gmail account with an app password when no domain is available.
+      if (env.EMAIL_TRANSPORT === 'log') {
         ctx.addIssue({
           code: 'custom',
           path: ['EMAIL_TRANSPORT'],
-          message: 'must be "resend" in production',
+          message: 'must be "resend" or "smtp" in production',
+        });
+      }
+      if (env.EMAIL_TRANSPORT === 'smtp' && !env.SMTP_URL.startsWith('smtps://')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['SMTP_URL'],
+          message: 'must use smtps:// (TLS) in production',
         });
       }
       if (/change[-_]?me|replace-with|local_/i.test(env.BETTER_AUTH_SECRET)) {

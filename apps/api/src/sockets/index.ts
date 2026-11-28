@@ -59,8 +59,20 @@ export function attachSockets(server: HttpServer): Server {
     serveClient: false,
     maxHttpBufferSize: 16 * 1024,
     cors: { origin: env.WEB_ORIGIN, credentials: true },
+    // Shorter than the default 25 s so long-polling requests finish well inside proxy timeouts
+    // (the hosted web app reaches the API through a same-origin Vercel rewrite).
+    pingInterval: 15_000,
+    pingTimeout: 20_000,
     allowRequest: (req, callback) => {
-      callback(null, req.headers.origin === env.WEB_ORIGIN);
+      // Cross-origin handshakes carry Origin. Same-origin GET polling (through the web origin's
+      // proxy) may omit it, so accept that only when Fetch Metadata says the browser sent it
+      // same-origin. A cross-site page cannot produce either.
+      const origin = req.headers.origin;
+      const fetchSite = req.headers['sec-fetch-site'];
+      callback(
+        null,
+        origin === undefined ? fetchSite === 'same-origin' : origin === env.WEB_ORIGIN,
+      );
     },
   });
 

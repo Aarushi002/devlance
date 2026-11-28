@@ -8,7 +8,7 @@ rules:
       - pattern: $X.$executeRawUnsafe(...)
     paths:
       exclude:
-        - apps/api/tests/helpers/db.ts
+        - '**/apps/api/tests/helpers/db.ts'
   - id: no-dangerously-set-inner-html
     languages: [typescript]
     severity: ERROR

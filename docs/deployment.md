@@ -1,76 +1,136 @@
-# Deployment Strategy
+# Deployment
 
-> Status: **strategy only.** Nothing has been deployed. Prices are estimates gathered from memory of
-> provider pricing and **must be re-verified on the official pricing pages before any purchase**.
-> No paid service will be activated without the owner's explicit approval.
+> Status: **configuration written, nothing deployed.** Prices were checked on the providers' pricing
+> pages on 2026-11-28 and are estimates; confirm them in each dashboard before approving. No paid
+> service is activated without the owner's explicit approval.
 
-## 1. Target topology
+## 1. Topology (no custom domain)
+
+The owner chose not to buy a domain, so everything is served from free provider hostnames.
 
 ```mermaid
 flowchart TB
-  U[Users] --> DNS[Cloudflare DNS + TLS]
-  DNS -->|www.devlance.example| PAGES[Cloudflare Pages<br/>apps/web dist]
-  DNS -->|api.devlance.example| RENDER[Render web service<br/>Docker: API + Socket.IO]
-  RENDER --> PG[(Render PostgreSQL<br/>private network)]
-  WORKER[Render background worker<br/>Docker: worker + clamd] --> PG
-  RENDER --> R2[(Cloudflare R2<br/>private buckets: files, backups)]
+  U[Browser] -->|https://devlance.vercel.app| VERCEL[Vercel Hobby<br/>static site + rewrites]
+  VERCEL -->|/api/* and /socket.io/* rewritten| RENDER[Render web service<br/>devlance-api.onrender.com]
+  RENDER --> PG[(Render PostgreSQL 17<br/>private network only)]
+  WORKER[Render background worker<br/>worker + clamd] --> PG
+  RENDER --> R2[(Cloudflare R2<br/>private bucket)]
   WORKER --> R2
-  WORKER --> RESEND[Resend]
-  RENDER --> SENTRY[Sentry]
-  WORKER --> SENTRY
-  GH[GitHub Actions] -->|deploy hook after checks| RENDER
-  GH -->|wrangler pages deploy| PAGES
+  U -->|presigned upload/download| R2
+  WORKER --> GMAIL[Gmail SMTP<br/>dedicated account]
 ```
 
-Web and API live on sibling subdomains of one registered domain, so the session cookie is first-party
-(`SameSite=Lax`) and WebSockets connect straight to the API. A domain is needed from **staging** onward
-(not for local development).
+- **One origin for the browser.** Vercel rewrites `/api/*` and `/socket.io/*` to the Render API,
+  so the browser only ever talks to `https://<project>.vercel.app`. The session cookie is
+  first-party there. Without this, the site and API would be on two different registrable domains,
+  and browsers that block third-party cookies would break sign-in.
+- **Real-time** uses Socket.IO long-polling through the rewrite; Vercel rewrites do not carry
+  WebSockets. The server pings every 15 s so each poll ends well inside proxy timeouts.
+- **Email** goes through SMTP over TLS from a dedicated Gmail account (app password). Resend is not
+  usable without an owned domain. Gmail allows roughly 500 messages per day, enough for a demo.
+- `vercel.json` hard-codes the Render hostname `devlance-api.onrender.com`. If Render assigns a
+  different one (the name may be taken), update both rewrites and redeploy.
+- Configuration files: [`vercel.json`](../vercel.json), [`render.yaml`](../render.yaml) (Render
+  Blueprint), [`Dockerfile`](../Dockerfile) (targets `api` and `worker`, the worker being the default).
 
-## 2. Environments
+## 2. Cost estimate (per month)
 
-| Environment | Web | API / worker | Database | Storage | Email |
-|---|---|---|---|---|---|
-| local | Vite dev server :5173 | `tsx watch` :4000 + worker | Docker Postgres | MinIO | Mailpit |
-| test (CI) | — | in-process | Postgres service container | MinIO container | captured |
-| staging | Pages preview branch | Render (smallest paid or free tier) | separate Render Postgres | separate R2 buckets | Resend (test domain) |
-| production | Pages production | Render | Render Postgres (paid, backups) | R2 | Resend (verified domain) |
-
-Every environment has its own secrets, database, buckets and auth secret. No credential is shared.
-
-## 3. Budget analysis (≤ ₹3,000–5,000 ≈ US$35–60 per month)
-
-ClamAV's signature database needs roughly 1–1.5 GB RAM, which drives the worker size.
-
-| Option | Production estimate | Notes |
+| Item | Plan | Estimate |
 |---|---|---|
-| **A (recommended)** API on a small instance + worker with clamd on a ~2 GB instance + small paid Postgres | ≈ $7 + $25 + $7–19 ≈ **$39–51** | Fits budget; staging on free tiers / on demand |
-| B: API + worker + clamd in one ~2 GB instance + small Postgres | ≈ $25 + $7–19 ≈ **$32–44** | Cheapest; a scan spike shares CPU with the API |
-| C: A + always-on paid staging | ≈ $70–90 | Above budget; staging could instead be created only for release testing |
+| Vercel | Hobby (non-commercial use only; Pro is needed once the site earns money) | $0 |
+| Render API | `0.5c-512mb` (Singapore) | ≈ $7 |
+| Render worker + ClamAV | `1c-2g` (ClamAV needs about 1.5 GB) | ≈ $25 |
+| Render Postgres | `0.1c-256mb`, PostgreSQL 17 | ≈ $6 |
+| Cloudflare R2 | free up to 10 GB storage (Cloudflare asks for a payment method to enable R2) | $0 |
+| Gmail | a new free Google account used only for sending | $0 |
 
-Fixed small costs: domain ≈ ₹800–1,500/year; R2 free up to 10 GB; Resend free tier (~3,000 emails/month);
-Sentry free developer tier; Cloudflare Pages free tier (commercial use permitted); GitHub free private
-repositories (GitHub secret scanning for private repos requires a paid plan — gitleaks in CI covers this).
+Total ≈ **US$38 per month**, inside the ₹3,000–5,000 budget.
 
-## 4. Backups (summary — full runbook in `docs/backup-and-recovery.md`, Phase 10)
+## 3. Owner setup checklist
 
-1. Provider-managed daily backups / point-in-time recovery on the paid Render Postgres plan
-   (retention depends on plan — to be verified).
-2. Independent nightly `pg_dump` by the worker, encrypted with an **age public key** (private key held
-   offline by the owner), uploaded to a separate private R2 bucket with a 30-day lifecycle rule. This
-   meets the 30-day retention target regardless of the database plan.
-3. Backup job failure → Sentry alert + admin notification.
-4. Restore drill: decrypt → `pg_restore` into an isolated database → automated verification script
-   (row counts, FK integrity, smoke workflows). Local drill in Phase 9; managed staging drill in Phase 10
-   (launch gate 5).
+Secrets go only into provider dashboards. Never paste them into chat, issues or commits.
 
-## 5. Release process
+1. **Sending email account.**
+   - Create a new Google account just for DevLance (keeps your personal address private).
+   - Turn on 2-Step Verification, then create an **App password** (Google Account → Security).
+   - The SMTP URL is `smtps://<address>:<app-password-without-spaces>@smtp.gmail.com:465`.
+2. **Cloudflare R2.**
+   - Create a private bucket, for example `devlance-files`. Do not enable public access.
+   - Under the bucket's **Settings → CORS policy**, allow origin `https://<project>.vercel.app`,
+     methods `PUT` and `GET`, header `content-type`, max age 600.
+   - Under **Manage R2 API tokens**, create an **Object Read & Write** token for this bucket only.
+3. **Vercel** (first, to learn the site's address).
+   - Import the GitHub repository with the repository root as the root directory; `vercel.json`
+     supplies the build settings. Name the project `devlance` if it is free.
+   - Note the production address, for example `https://devlance.vercel.app`.
+   - Leave `VITE_PUBLIC_API_URL` unset (same origin). Set `VITE_PUBLIC_SITE_URL` to the address.
+4. **Render.**
+   - Add a payment card, then **New → Blueprint** and choose this GitHub repository. Render reads
+     `render.yaml` and creates `devlance-db`, `devlance-api`, `devlance-worker` and the
+     `devlance-shared` environment group.
+   - Check the API's address. If it is not `devlance-api.onrender.com`, update `vercel.json`.
+   - The first API deploy fails its pre-deploy step until the database roles exist (step 5).
+5. **Database roles** (one time).
+   - In Render, open `devlance-db` → **Connect** and copy the connection strings into a local,
+     uncommitted file. Do not paste them into chat.
+   - Allow your IP temporarily under the database's **Access Control**, run
+     `infrastructure/sql/roles.sql` with new strong passwords for `devlance_migrator`,
+     `devlance_app` and `devlance_worker`, then remove your IP again.
+   - If the Render database user is not allowed to `CREATE ROLE`, stop and report it (KI-018).
+6. **Render environment values** (dashboard only). `<site>` is the Vercel address from step 3.
 
-1. PR → CI (lint, typecheck, unit, integration, build, bundle secret scan, gitleaks, npm audit, Semgrep,
-   E2E smoke).
-2. Merge to `main` → deploy to staging automatically → migrations (`prisma migrate deploy` as migrator)
-   → health check → smoke tests.
-3. Production deploy is a manual, approval-gated GitHub environment.
-4. Rollback: redeploy previous image on Render and previous Pages deployment (both one click); schema is
-   backward compatible by the expand/contract rule.
+   | Where | Key | Value |
+   |---|---|---|
+   | `devlance-api` and `devlance-worker` | `API_PUBLIC_URL` | `https://<site>` (the API is reached through the site) |
+   | both | `WEB_ORIGIN` | `https://<site>` |
+   | `devlance-api` | `DATABASE_URL` | internal URL as `devlance_app` |
+   | `devlance-api` | `MIGRATION_DATABASE_URL` | internal URL as `devlance_migrator` |
+   | both | `WORKER_DATABASE_URL` | internal URL as `devlance_worker` |
+   | `devlance-worker` | `DATABASE_URL` | internal URL as `devlance_worker` |
+   | `devlance-shared` | `S3_ENDPOINT` | `https://<account-id>.r2.cloudflarestorage.com` |
+   | `devlance-shared` | `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | from step 2 |
+   | `devlance-shared` | `SMTP_URL` | from step 1 |
+   | `devlance-shared` | `EMAIL_FROM` | `DevLance <the Gmail address>` |
 
-Owner steps (accounts, DNS, secrets) will be written as beginner-friendly checklists when Phase 10 starts.
+   - `BETTER_AUTH_SECRET` is generated by Render inside `devlance-shared`.
+   - Google sign-in is optional: add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to `devlance-api`,
+     use `https://<site>/api/auth/callback/google` as the redirect URI, and set
+     `VITE_PUBLIC_GOOGLE_ENABLED=true` on Vercel.
+7. **Redeploy** the API, then the Vercel site.
+8. **First super admin.** Run `npm run admin:provision -w @devlance/api` from your computer with
+   `MIGRATION_DATABASE_URL` set in your local shell, then enrol MFA at the first sign-in.
+
+## 4. Verification after deployment (required before any "ready" claim)
+
+- `https://<site>/api/v1/health/ready` returns 200 through the rewrite.
+- Sign up, receive the verification email, sign in. The cookie is `Secure`, `HttpOnly` and scoped to
+  the Vercel host.
+- Real-time: a message from a second user appears without reloading (long-polling).
+- Log the client IP the API sees (`req.ip`) and confirm `TRUST_PROXY_HOPS=2` yields the browser's IP,
+  not a Vercel address. Rate limits depend on it.
+- A second user cannot read the first user's records (repeat the access-control smoke tests).
+- An uploaded file moves from quarantine to clean; the EICAR test file is rejected.
+- Run the bundle secret scan against the deployed build and an OWASP ZAP baseline against the site.
+- **Launch gate 5:** restore a Render backup into a separate database and run the verification
+  script. Until this passes, the deployment is a demo and **NOT READY FOR PRODUCTION**.
+
+## 5. Backups
+
+- Render's Hobby workspace gives 3-day point-in-time recovery and 7-day logical backups for paid
+  databases. That is shorter than the 30-day target.
+- The independent nightly encrypted `pg_dump` to a separate R2 bucket is **not implemented yet**
+  (KI-020).
+
+## 6. Releases and rollback
+
+- Pushes to `main` run CI on GitHub. Render and Vercel deploy `main` automatically after their own
+  builds; Render runs `npm run db:deploy:prod` (migrations, then the job-queue schema) before
+  switching traffic.
+- Rollback: redeploy the previous Render deploy and promote the previous Vercel deployment. Schema
+  changes follow expand/contract, so the previous release still works with the new schema.
+
+## 7. Moving to a custom domain later
+
+Buy a domain, point `www` at Vercel, switch email to Resend (`EMAIL_TRANSPORT=resend`,
+`RESEND_API_KEY`), and update `API_PUBLIC_URL`, `WEB_ORIGIN`, the R2 CORS origin and the Google
+redirect URI. The rewrites can stay.

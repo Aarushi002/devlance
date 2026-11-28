@@ -16,7 +16,7 @@ DevLance is a provisional name; brand and company details live in
 | Web | React 19, TypeScript (strict), Vite 8, React Router 8 (SPA + prerendered public pages), Tailwind CSS 4, Radix primitives, TanStack Query, React Hook Form + Zod, Zustand, Recharts |
 | API | Node.js 26 LTS, Express 5, TypeScript (strict), Zod, Prisma 7, Better Auth, Socket.IO, pg-boss, Pino |
 | Data | PostgreSQL 17 with row-level security, private S3-compatible storage (Cloudflare R2; SeaweedFS locally), ClamAV |
-| Delivery | GitHub Actions, Cloudflare Pages (web), Render (API + worker) — not yet provisioned |
+| Delivery | GitHub Actions, Vercel (web + API rewrites), Render (API + worker + Postgres), Cloudflare R2, Gmail SMTP — configured, not yet provisioned (see docs/deployment.md) |
 
 ## Repository layout
 

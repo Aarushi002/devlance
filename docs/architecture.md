@@ -12,7 +12,7 @@ flowchart LR
     B[Browser — React SPA<br/>apps/web]
   end
   subgraph Edge
-    CF[Cloudflare Pages<br/>static assets + prerendered public pages]
+    CF[Vercel<br/>static assets + prerendered public pages]
   end
   subgraph Render
     API[API process — apps/api<br/>Express 5: /api/auth (Better Auth), /api/v1 REST,<br/>Socket.IO /socket.io]
@@ -52,7 +52,7 @@ devlance/
 │   └── config/         Shared tsconfig / eslint / prettier presets
 ├── docs/               All documentation (this file and siblings)
 ├── scripts/            Repo scripts: secret scan of bundles, backup/restore helpers
-├── infrastructure/     docker (init SQL, clamd), render.yaml, Cloudflare Pages config
+├── infrastructure/     docker (init SQL, clamd), Render worker entrypoint (render.yaml, vercel.json and Dockerfile are at the root)
 └── .github/workflows/  CI, security scanning, deploy (staging/prod gated)
 ```
 

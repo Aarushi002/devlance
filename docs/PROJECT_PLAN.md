@@ -40,7 +40,7 @@ international (currency codes on every amount, UTC timestamps, country fields, i
 | A11 | No government ID verification. Email verification required; optional GitHub, LinkedIn, website, portfolio links, certifications. No "verified identity" badge. |
 | A12 | Direct invitations: yes. Google OAuth: yes. Better Auth approved after documentation verification (done — see ADR-004). Admin MFA mandatory. |
 | B1 | GitHub-ready private repository prepared locally; owner confirms account details when needed. |
-| B2 | Cloudflare Pages (web), Render (API + worker), managed PostgreSQL, Cloudflare R2, Resend, Sentry, ClamAV, GitHub Actions. Docker for local dev. No paid service activated without explicit approval. |
+| B2 | Vercel Hobby (web; replaced Cloudflare Pages on 2026-11-28 at the owner's request), Render (API + worker), managed PostgreSQL, Cloudflare R2, Resend, Sentry, ClamAV, GitHub Actions. Docker for local dev. No paid service activated without explicit approval. |
 | B3 | No domain needed for local development. Domain configuration centralised and per-environment. |
 | B4 | Local substitutes: Docker PostgreSQL, Mailpit, MinIO, local worker, local ClamAV, local logging. |
 | B5 | Planning load: 1,000–5,000 registered users in 6 months, 50–100 concurrent. Budget target ≤ ₹3,000–5,000/month. Security, backups, file security and monitoring are not to be cut for cost. |

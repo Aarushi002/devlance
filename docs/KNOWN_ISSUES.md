@@ -19,3 +19,8 @@
 | KI-015 | Docker Desktop on this Windows preview build leaves stale sockets that stop it starting; see troubleshooting | Dev environment | Workaround documented |
 | KI-016 | Admin UI not browser-verified end to end (needs a TOTP-enabled admin session) | Low | Open |
 | KI-017 | Third-party GitHub Actions use version tags, not pinned SHAs | Medium (supply chain) | Pin before enabling CI |
+| KI-018 | Not yet confirmed that Render's default Postgres user may `CREATE ROLE`; the RLS model needs separate non-owner roles | High (blocks hosting) | Verify when the database exists |
+| KI-019 | `MIGRATION_DATABASE_URL` sits on the Render API service so the pre-deploy step can migrate; a compromised API process could read it | Medium | Accepted for the demo; move migrations to a separate job before production |
+| KI-020 | Nightly encrypted `pg_dump` to R2 not implemented; Render Hobby keeps only 3 days of point-in-time recovery | High (30-day retention target) | Open |
+| KI-021 | Hosted API is also reachable directly at its onrender.com address; with `TRUST_PROXY_HOPS=2` a direct caller can spoof `X-Forwarded-For` and spread requests across fake IPs to dodge per-IP rate limits (per-account limits still apply) | Medium | Accepted for the demo; a custom domain or a shared-secret check removes it |
+| KI-022 | No owned domain: email is sent from a Gmail account over SMTP (≈ 500/day) and real-time uses long-polling through Vercel rewrites; neither verified on the hosted setup yet | Medium | Verify after the first deploy |
