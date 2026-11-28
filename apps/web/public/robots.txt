@@ -1,0 +1,10 @@
+# Robots rules are a crawling hint, not a security control. Private pages also send noindex and
+# all private data is protected by server-side authorization.
+User-agent: *
+Disallow: /app
+Disallow: /admin
+Disallow: /sign-in
+Disallow: /sign-up
+Disallow: /reset-password
+Disallow: /verify-email
+Sitemap: /api/v1/sitemap.xml

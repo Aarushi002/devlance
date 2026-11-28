@@ -1,0 +1,108 @@
+# Pull-request and main-branch checks. Least-privilege permissions; no secrets are exposed to pull
+# requests (the service containers use throwaway CI-only credentials).
+# Before enabling the repository, pin each third-party action to a reviewed commit SHA
+# (tracked as KI-017 in docs/KNOWN_ISSUES.md).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, types, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_superuser_password
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+      storage:
+        image: chrislusf/seaweedfs:latest
+        ports: ['8333:8333']
+      clamav:
+        image: clamav/clamav:stable
+        ports: ['3310:3310']
+    env:
+      TEST_DATABASE_URL: postgresql://devlance_app:ci_app_password@localhost:5432/devlance_test
+      TEST_WORKER_DATABASE_URL: postgresql://devlance_worker:ci_worker_password@localhost:5432/devlance_test
+      TEST_MIGRATION_DATABASE_URL: postgresql://devlance_migrator:ci_migrator_password@localhost:5432/devlance_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install from lockfile
+        run: npm ci
+      - name: Formatting
+        run: npm run format:check
+      - name: Lint
+        run: npm run lint
+      - name: Type check
+        run: npm run typecheck
+      - name: Create database roles and the test database
+        env:
+          PGPASSWORD: ci_superuser_password
+        run: |
+          psql -h localhost -U postgres -v migrator_password=ci_migrator_password -v app_password=ci_app_password -v worker_password=ci_worker_password -f infrastructure/sql/roles.sql
+          psql -h localhost -U postgres -c "CREATE DATABASE devlance_test OWNER devlance_migrator"
+          psql -h localhost -U postgres -d devlance_test -c "REVOKE CREATE ON SCHEMA public FROM PUBLIC; ALTER SCHEMA public OWNER TO devlance_migrator; GRANT CONNECT ON DATABASE devlance_test TO devlance_app, devlance_worker;"
+      - name: Wait for ClamAV signatures
+        run: for i in $(seq 1 60); do (printf 'zPING\0' | nc -w 2 localhost 3310 | grep -q PONG) && exit 0; sleep 5; done; exit 1
+      - name: Unit and integration tests (includes the cross-user authorization suite)
+        run: npm test
+      - name: Production build (includes the frontend secret scan)
+        run: npm run build
+
+  security:
+    name: Secrets, dependencies, static analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks (full history, all branches)
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo --log-opts=--all --config /repo/.gitleaks.toml --redact --no-banner
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: npm audit (fails on high or critical)
+        run: npm audit --audit-level=high
+      - name: Semgrep (community rules plus project rules)
+        run: docker run --rm -v "$PWD:/src" semgrep/semgrep semgrep scan --config p/typescript --config p/nodejsscan --config p/secrets --config .semgrep.yml --error --exclude node_modules --exclude '**/generated/**'
+      - name: Software bill of materials (CycloneDX)
+        run: npm sbom --sbom-format cyclonedx --omit dev > sbom.cdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom.cdx.json
+
+  codeql:
+    name: CodeQL
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+      - uses: github/codeql-action/analyze@v3

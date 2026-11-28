@@ -1,0 +1,10 @@
+node_modules
+dist
+build
+.react-router
+coverage
+apps/api/src/generated
+package-lock.json
+playwright-report
+test-results
+*.md

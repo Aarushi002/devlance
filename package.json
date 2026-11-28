@@ -1,0 +1,55 @@
+{
+  "name": "devlance",
+  "private": true,
+  "type": "module",
+  "description": "DevLance - a marketplace for web, mobile and software development work.",
+  "engines": {
+    "node": ">=26.0.0 <27"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n shared,api,worker,web -c gray,green,yellow,cyan \"npm:dev -w @devlance/shared\" \"npm:dev -w @devlance/api\" \"npm:dev:worker -w @devlance/api\" \"npm:dev -w @devlance/web\"",
+    "services:up": "docker compose up -d --wait",
+    "services:down": "docker compose down",
+    "build": "npm run build -w @devlance/shared && npm run build -w @devlance/api && npm run build -w @devlance/web",
+    "typecheck": "npm run build -w @devlance/shared && npm run typecheck --workspaces --if-present",
+    "lint": "eslint . --max-warnings=0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run build -w @devlance/shared && npm run test --workspaces --if-present",
+    "test:e2e": "npm run test:e2e -w @devlance/web",
+    "db:migrate": "npm run db:migrate -w @devlance/api",
+    "db:seed": "npm run db:seed -w @devlance/api",
+    "db:reset": "npm run db:reset -w @devlance/api",
+    "admin:provision": "npm run admin:provision -w @devlance/api --",
+    "security:bundle-scan": "node scripts/scan-bundle-secrets.mjs apps/web/build",
+    "security:secrets": "node scripts/run-gitleaks.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "concurrently": "^10.0.7",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2",
+    "@types/node": "^26.6.11"
+  },
+  "overrides": {
+    "prisma": {
+      "@prisma/config": {
+        "effect": "^3.22.5"
+      }
+    }
+  },
+  "allowScripts": {
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true,
+    "esbuild@0.28.2": true
+  }
+}

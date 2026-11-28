@@ -1,0 +1,185 @@
+@import 'tailwindcss';
+
+/*
+ * DevLance design tokens — "Workshop Ledger".
+ * Every colour, size and radius used in components comes from here. Components never hard-code
+ * hex values or arbitrary spacing. Contrast ratios are listed for the pairs actually used.
+ */
+@theme {
+  /* Typefaces: serif for editorial headings, sans for UI, mono for technical labels. */
+  --font-serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  /* Neutrals (warm). paper = page background, surface = raised panels. */
+  --color-paper: #f7f5f0;
+  --color-surface: #ffffff;
+  --color-sunken: #efece4;
+  --color-ink: #1c1b19; /* 15.9:1 on paper */
+  --color-ink-2: #45423c; /* 9.6:1 on paper */
+  --color-ink-3: #66625a; /* 5.6:1 on paper, 6.0:1 on surface */
+  --color-line: #e2ded3;
+  --color-line-strong: #cbc5b6;
+
+  /* Primary: deep pine. */
+  --color-pine: #1f4d3f; /* 9.9:1 with white text */
+  --color-pine-hover: #173b30;
+  --color-pine-soft: #e3ede8;
+  --color-pine-ink: #173b30;
+
+  /* Accent: ochre, used sparingly (highlights, "new", saved). Never as text on paper. */
+  --color-ochre: #b7791f;
+  --color-ochre-soft: #f6ead3;
+  --color-ochre-ink: #6b4510; /* 7.3:1 on ochre-soft */
+
+  /* Semantic. Text colours meet 4.5:1 on their soft backgrounds. */
+  --color-success: #2e6b3a;
+  --color-success-soft: #e4f0e3;
+  --color-warning: #7d5200;
+  --color-warning-soft: #fbefd5;
+  --color-danger: #a1362a;
+  --color-danger-soft: #f8e4e0;
+  --color-info: #285680;
+  --color-info-soft: #e2ecf5;
+
+  /* Focus ring: high-contrast, never removed. */
+  --color-focus: #1f4d3f;
+
+  /* Type scale (rem at 16px root): 12 13 14 15 17 20 24 30 38 48. */
+  --text-2xs: 0.75rem;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-base: 0.9375rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 1.875rem;
+  --text-3xl: 2.375rem;
+  --text-4xl: 3rem;
+
+  /* Radii: small and consistent; pills are reserved for status chips only. */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  /* Shadows exist for overlays only (menus, dialogs, toasts). */
+  --shadow-overlay: 0 1px 2px rgb(28 27 25 / 0.06), 0 8px 24px rgb(28 27 25 / 0.12);
+  --shadow-raised: 0 1px 2px rgb(28 27 25 / 0.06);
+
+  /* Layout widths. */
+  --container-prose: 42rem;
+  --container-page: 76rem;
+
+  /* Motion: short, functional. Disabled entirely under prefers-reduced-motion. */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+}
+
+/* Z-index scale (documented in docs/design-system.md). */
+:root {
+  --z-sticky: 10;
+  --z-header: 20;
+  --z-dropdown: 30;
+  --z-overlay: 40;
+  --z-dialog: 50;
+  --z-toast: 60;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    font-size: var(--text-base);
+    line-height: 1.55;
+    min-height: 100dvh;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--color-ink);
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  ::selection {
+    background: var(--color-pine-soft);
+  }
+  /* Visible focus for keyboard users on every interactive element. */
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    border-radius: var(--radius-xs);
+  }
+  [hidden] {
+    display: none !important;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@layer components {
+  /* Long-form text (legal pages, job descriptions, help). */
+  .prose-ledger {
+    max-width: var(--container-prose);
+    color: var(--color-ink-2);
+    line-height: 1.7;
+  }
+  .prose-ledger h2 {
+    font-family: var(--font-serif);
+    font-size: var(--text-xl);
+    font-weight: 600;
+    margin: 2.25rem 0 0.75rem;
+  }
+  .prose-ledger h3 {
+    font-size: var(--text-md);
+    font-weight: 600;
+    margin: 1.5rem 0 0.5rem;
+  }
+  .prose-ledger p,
+  .prose-ledger ul,
+  .prose-ledger ol {
+    margin: 0 0 1rem;
+  }
+  .prose-ledger ul {
+    list-style: disc;
+    padding-left: 1.25rem;
+  }
+  .prose-ledger ol {
+    list-style: decimal;
+    padding-left: 1.25rem;
+  }
+  .prose-ledger a {
+    color: var(--color-pine);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  /* Preserves line breaks in user-written text without interpreting markup. */
+  .user-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

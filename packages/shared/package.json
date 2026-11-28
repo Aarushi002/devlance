@@ -1,0 +1,23 @@
+{
+  "name": "@devlance/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Schemas, enums, state machines and brand configuration shared by the web app and the API.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "development": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

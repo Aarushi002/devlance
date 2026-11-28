@@ -1,0 +1,6 @@
+# CI/CD definitions, database migrations and infrastructure are treated as code and always require
+# owner review.
+*                              @Aarushi002
+/.github/                      @Aarushi002
+/apps/api/prisma/migrations/   @Aarushi002
+/infrastructure/               @Aarushi002

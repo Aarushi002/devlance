@@ -1,0 +1,9 @@
+== 1. Backup (devlance) ==
+dump size: 264138 bytes
+== 2. Restore into isolated database (devlance_restore) ==
+== 3. Verify ==
+source : audit_logs=0 contracts=3 files=6 jobs=12 messages=7 migrations=9 milestones=3 notifications=6 proposals=11 reviews=2 users=14
+restore: audit_logs=0 contracts=3 files=6 jobs=12 messages=7 migrations=9 milestones=3 notifications=6 proposals=11 reviews=2 users=14
+constraints validated, no orphans, RLS tables=14, policies=37
+app role without context sees messages=0; client.a sees contracts=2
+RESTORE DRILL PASSED (20261128T110509Z)

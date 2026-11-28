@@ -1,0 +1,68 @@
+# Local development services ONLY. Every port is bound to 127.0.0.1 and every credential here is a
+# local-development placeholder from .env (see .env.example). Nothing in this file is used in
+# staging or production.
+name: devlance
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${LOCAL_POSTGRES_SUPERUSER_PASSWORD:-local_superuser_change_me}
+      DEVLANCE_MIGRATOR_PASSWORD: ${LOCAL_MIGRATOR_PASSWORD:-local_migrator_change_me}
+      DEVLANCE_APP_PASSWORD: ${LOCAL_APP_PASSWORD:-local_app_change_me}
+      DEVLANCE_WORKER_PASSWORD: ${LOCAL_WORKER_PASSWORD:-local_worker_change_me}
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infrastructure/sql/roles.sql:/devlance/roles.sql:ro
+      - ./infrastructure/docker/postgres/init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d devlance']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # S3-compatible object storage (stand-in for Cloudflare R2).
+  storage:
+    image: chrislusf/seaweedfs:latest
+    command: 'server -dir=/data -master.volumeSizeLimitMB=256 -volume.max=20 -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json'
+    ports:
+      - '127.0.0.1:8333:8333'
+    volumes:
+      - s3data:/data
+      - ./infrastructure/docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8333/status || exit 1']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Captures all outgoing email; web UI at http://localhost:8025
+  mail:
+    image: axllent/mailpit:latest
+    ports:
+      - '127.0.0.1:1025:1025'
+      - '127.0.0.1:8025:8025'
+    environment:
+      MP_MAX_MESSAGES: 2000
+
+  # Malware scanning daemon. The first start downloads signatures and can take a few minutes.
+  clamav:
+    image: clamav/clamav:stable
+    ports:
+      - '127.0.0.1:3310:3310'
+    volumes:
+      - clamdb:/var/lib/clamav
+    healthcheck:
+      test: ['CMD-SHELL', 'clamdcheck.sh']
+      interval: 15s
+      timeout: 10s
+      retries: 40
+      start_period: 120s
+
+volumes:
+  pgdata:
+  s3data:
+  clamdb:

@@ -1,0 +1,22 @@
+# Gitleaks configuration (Octacer check 6). Extends the default ruleset.
+# Only paths that never reach git are excluded; documented LOCAL-ONLY placeholders are allowlisted
+# by exact value so that any other secret still fails the scan.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Build output, dependencies and git-ignored local env files"
+paths = [
+  '''node_modules''',
+  '''(^|/)(dist|build|coverage|\.react-router)/''',
+  '''apps/api/src/generated/''',
+  '''(^|/)\.env$''',
+  '''package-lock\.json''',
+]
+regexes = [
+  '''local_(app|worker|migrator|superuser)_change_me''',
+  '''local_dev_secret_key_not_for_production''',
+  '''local_dev_access_key''',
+  '''test-only-secret-value-at-least-32-characters-long''',
+  '''replace-with-32-plus-random-bytes-for-local-dev''',
+]

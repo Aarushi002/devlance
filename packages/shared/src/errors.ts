@@ -1,0 +1,31 @@
+/** Stable error codes returned by the API (see docs/api-reference.md). */
+export const ErrorCode = {
+  VALIDATION_FAILED: 'VALIDATION_FAILED',
+  UNAUTHENTICATED: 'UNAUTHENTICATED',
+  FORBIDDEN: 'FORBIDDEN',
+  ACCOUNT_SUSPENDED: 'ACCOUNT_SUSPENDED',
+  EMAIL_NOT_VERIFIED: 'EMAIL_NOT_VERIFIED',
+  MFA_REQUIRED: 'MFA_REQUIRED',
+  REAUTH_REQUIRED: 'REAUTH_REQUIRED',
+  CAPABILITY_REQUIRED: 'CAPABILITY_REQUIRED',
+  PROFILE_INCOMPLETE: 'PROFILE_INCOMPLETE',
+  NOT_FOUND: 'NOT_FOUND',
+  INVALID_STATE_TRANSITION: 'INVALID_STATE_TRANSITION',
+  CONFLICT: 'CONFLICT',
+  PAYLOAD_TOO_LARGE: 'PAYLOAD_TOO_LARGE',
+  UNSUPPORTED_MEDIA_TYPE: 'UNSUPPORTED_MEDIA_TYPE',
+  LIMIT_REACHED: 'LIMIT_REACHED',
+  RATE_LIMITED: 'RATE_LIMITED',
+  INTERNAL_ERROR: 'INTERNAL_ERROR',
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
+
+export interface ApiErrorBody {
+  error: {
+    code: ErrorCode;
+    message: string;
+    requestId?: string;
+    details?: { path: string; message: string }[];
+  };
+}
