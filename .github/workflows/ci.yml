@@ -88,7 +88,9 @@ jobs:
       - name: Semgrep (community rules plus project rules)
         run: docker run --rm -v "$PWD:/src" semgrep/semgrep semgrep scan --config p/typescript --config p/nodejsscan --config p/secrets --config .semgrep.yml --error --severity ERROR --exclude node_modules --exclude '**/generated/**'
       - name: Software bill of materials (CycloneDX)
-        run: npm sbom --sbom-format cyclonedx --omit dev > sbom.cdx.json
+        # --legacy-peer-deps: @hookform/resolvers declares peers (ajv 8, effect 4) for resolvers this
+        # app does not use; the versions other packages pull in would otherwise fail validation.
+        run: npm sbom --sbom-format cyclonedx --omit dev --legacy-peer-deps > sbom.cdx.json
       - uses: actions/upload-artifact@v4
         with:
           name: sbom
