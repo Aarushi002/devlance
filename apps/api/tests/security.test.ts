@@ -39,9 +39,13 @@ describe('CSRF and request format', () => {
       .set('Content-Type', 'application/json')
       .send(JSON.stringify(await jobPayload()));
     expect(res.status).toBe(403);
-    expect(
-      await migrator.securityEvent.count({ where: { type: 'CSRF_REJECTED' } }),
-    ).toBeGreaterThan(0);
+    // The middleware records the event without awaiting it (the response must not wait on logging),
+    // so poll until the row is visible instead of reading once.
+    await expect
+      .poll(() => migrator.securityEvent.count({ where: { type: 'CSRF_REJECTED' } }), {
+        timeout: 5_000,
+      })
+      .toBeGreaterThan(0);
   });
 
   it('rejects cross-site requests identified only by fetch metadata', async () => {
