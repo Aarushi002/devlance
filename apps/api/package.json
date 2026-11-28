@@ -21,7 +21,8 @@
     "db:queue": "tsx --conditions=development --env-file-if-exists=.env src/cli/setup-queue.ts",
     "db:queue:prod": "node dist/cli/setup-queue.js",
     "storage:setup": "tsx --conditions=development --env-file-if-exists=.env src/cli/setup-storage.ts",
-    "db:deploy:prod": "prisma migrate deploy && node dist/cli/setup-queue.js"
+    "db:deploy:prod": "prisma migrate deploy && node dist/cli/setup-queue.js",
+    "build:neon": "npm run build && esbuild dist/neon-function.js dist/worker.js --bundle --platform=node --format=esm --target=node24 --outdir=dist/neon-fn --out-extension:.js=.mjs --entry-names=[name] --log-level=warning --banner:js=\"import { createRequire as __devlanceRequire } from 'node:module'; const require = __devlanceRequire(import.meta.url);\" && node -e \"require('fs').renameSync('dist/neon-fn/neon-function.mjs','dist/neon-fn/index.mjs')\""
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^9.1.0",
@@ -41,11 +42,11 @@
     "pg-boss": "^12.40.0",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
+    "prisma": "7.10.1",
     "rate-limiter-flexible": "^11.6.1",
     "resend": "^6.41.0",
     "socket.io": "^4.8.4",
-    "zod": "^4.6.7",
-    "prisma": "7.10.1"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
@@ -53,6 +54,7 @@
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
+    "esbuild": "^0.28.2",
     "socket.io-client": "^4.8.4",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15"

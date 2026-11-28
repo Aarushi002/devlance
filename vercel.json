@@ -7,11 +7,11 @@
   "rewrites": [
     {
       "source": "/api/:path((?!mail-relay$).*)",
-      "destination": "https://devlance-api.onrender.com/api/:path"
+      "destination": "https://br-wandering-sound-biuod7no-api.compute.c-5.ap-southeast-1.aws.neon.tech/api/:path"
     },
     {
       "source": "/socket.io/:path*",
-      "destination": "https://devlance-api.onrender.com/socket.io/:path*"
+      "destination": "https://br-wandering-sound-biuod7no-api.compute.c-5.ap-southeast-1.aws.neon.tech/socket.io/:path*"
     },
     { "source": "/((?!assets/|api/|socket.io/).*)", "destination": "/__spa-fallback.html" }
   ],

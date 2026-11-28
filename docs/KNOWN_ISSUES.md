@@ -19,9 +19,10 @@
 | KI-015 | Docker Desktop on this Windows preview build leaves stale sockets that stop it starting; see troubleshooting | Dev environment | Workaround documented |
 | KI-016 | Admin UI not browser-verified end to end (needs a TOTP-enabled admin session) | Low | Open |
 | KI-017 | Third-party GitHub Actions use version tags, not pinned SHAs | Medium (supply chain) | Pin before enabling CI |
-| KI-018 | Not yet confirmed on Neon that roles created by SQL stay `NOBYPASSRLS` (Neon's console-created roles inherit `BYPASSRLS`); the RLS model depends on it | High (blocks hosting) | `neon-setup.sql` ends with a check; verify when the database exists |
-| KI-019 | `MIGRATION_DATABASE_URL` sits on the Render API service so the container can migrate at start; a compromised API process could read it | Medium | Accepted for the demo; move migrations to a separate job before production |
+| KI-018 | Neon roles must stay `NOBYPASSRLS` (Neon's console-created roles inherit `BYPASSRLS`) | High | **Resolved 2026-11-28:** roles created by SQL; checked `rolsuper=false`, `rolbypassrls=false`, no memberships |
+| KI-019 | Migrations need the migrator URL from an operator machine (the Neon Function never holds it) | Low | Accepted; documented in docs/deployment.md |
 | KI-020 | Nightly encrypted `pg_dump` to R2 not implemented; Render Hobby keeps only 3 days of point-in-time recovery | High (30-day retention target) | Open |
-| KI-021 | Hosted API is also reachable directly at its onrender.com address; with `TRUST_PROXY_HOPS=2` a direct caller can spoof `X-Forwarded-For` and spread requests across fake IPs to dodge per-IP rate limits (per-account limits still apply) | Medium | Accepted for the demo; a custom domain or a shared-secret check removes it |
-| KI-022 | Free hosting: email goes API → signed Vercel relay → Gmail SMTP (≈ 500/day); real-time uses long-polling through Vercel rewrites; the API sleeps after 15 idle minutes. None verified on the hosted setup yet | Medium | Verify after the first deploy |
+| KI-021 | Client IP behind Vercel rewrite → Neon Functions proxy → loopback adapter not yet confirmed; per-IP rate limits depend on `TRUST_PROXY_HOPS` (set to 3) | Medium | Verify on the live site |
+| KI-022 | Free hosting: email via signed Vercel relay → Gmail (≈ 500/day); real-time by long-polling through Vercel rewrites; cold starts after idle eviction | Medium | Verify on the live site |
 | KI-023 | Free hosting has no malware scanning (`FILE_SCANNING=disabled`): uploads are limited to magic-byte-verified PNG/JPEG/WebP images; documents and archives are refused | High (feature reduced) | Accepted for the free demo; paid hosting restores ClamAV |
+| KI-024 | Socket.IO session state is per process; if Neon Functions runs several isolates, polling requests can land on another isolate and some live updates are missed | Medium | Accepted for the demo; a shared adapter (Postgres) fixes it |

@@ -52,7 +52,7 @@ devlance/
 │   └── config/         Shared tsconfig / eslint / prettier presets
 ├── docs/               All documentation (this file and siblings)
 ├── scripts/            Repo scripts: secret scan of bundles, backup/restore helpers
-├── infrastructure/     docker (init SQL, clamd), Render worker entrypoint (render.yaml, vercel.json and Dockerfile are at the root)
+├── infrastructure/     docker (init SQL, clamd), worker entrypoints (vercel.json, neon.ts and Dockerfile are at the root)
 └── .github/workflows/  CI, security scanning, deploy (staging/prod gated)
 ```
 

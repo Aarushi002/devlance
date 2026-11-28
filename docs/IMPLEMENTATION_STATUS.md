@@ -51,7 +51,7 @@ Nothing has been deployed. No external account has been created. Last updated: 2
 | SEO: per-route meta, canonical, sitemap, robots, prerendering | Locally implemented | Cloudflare Pages Function for job meta not built (ADR-010) |
 | Design system (tokens, components) | Locally implemented | |
 | CI (lint, types, tests with service containers, build, gitleaks, audit, Semgrep, SBOM, CodeQL), Dependabot, CODEOWNERS | Locally implemented | Not run on GitHub yet (no repository) |
-| Deployment config (vercel.json, render.yaml, Dockerfile api + worker targets) | Written; Docker images built and run locally | Not provisioned; needs domain and accounts (docs/deployment.md) |
+| Deployment (Vercel site + relay, Neon Function API + worker, Neon Postgres, Backblaze B2) | Demo deployed on free plans 2026-11-28 | Live end-to-end checks pending (docs/deployment.md §4) |
 | OpenAPI document generation | **Not started** | `docs/api-reference.md` describes conventions; generator not wired (KI-011) |
 | Playwright E2E, axe accessibility, visual regression | **Not started** | `e2e.yml` workflow and test files still to be written (KI-008) |
 | Lighthouse, k6 load test, OWASP ZAP baseline | **Not started** | Need staging for ZAP |
