@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1
-# Production images for the API and the background worker (Render). Build targets:
-#   docker build --target api    -t devlance-api .
-#   docker build --target worker -t devlance-worker .
+# Production images (Render). Build targets:
+#   docker build --target api    -t devlance-api .      API only (paid plan)
+#   docker build --target worker -t devlance-worker .   worker + ClamAV (paid plan, ~2 GB RAM)
+#   docker build                 -t devlance-free .     default: API + worker in one container,
+#                                                        no ClamAV (Render free plan, 512 MB)
 # The web app is not built here; it is a static site deployed to Vercel.
 
 FROM node:26-bookworm-slim AS build
@@ -39,8 +41,6 @@ EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||4000)+'/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "dist/server.js"]
 
-# The worker stage is last so it is the default build target. Render builds this default image for
-# both services; the API service overrides the command with `node dist/server.js`.
 FROM runtime-base AS worker
 # ClamAV runs inside the worker container (one service keeps hosting costs down; needs ~2 GB RAM).
 USER root
@@ -56,3 +56,15 @@ RUN chmod +x /usr/local/bin/worker-entrypoint.sh
 USER node
 ENV CLAMAV_HOST=127.0.0.1 CLAMAV_PORT=3310
 CMD ["/usr/local/bin/worker-entrypoint.sh"]
+
+# Default target (last stage): everything in one container for Render's free plan, which has no
+# background workers and only 512 MB of memory. Migrations run at start because the free plan has
+# no pre-deploy step. ClamAV does not fit, so the API runs with FILE_SCANNING=disabled.
+FROM runtime-base AS free
+USER root
+COPY --chown=node:node infrastructure/docker/free-entrypoint.sh /usr/local/bin/free-entrypoint.sh
+RUN chmod +x /usr/local/bin/free-entrypoint.sh
+USER node
+ENV FILE_SCANNING=disabled
+EXPOSE 10000
+CMD ["/usr/local/bin/free-entrypoint.sh"]

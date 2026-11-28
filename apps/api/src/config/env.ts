@@ -42,11 +42,16 @@ const schema = z
     S3_SECRET_ACCESS_KEY: z.string().min(1),
     S3_FORCE_PATH_STYLE: bool,
 
-    EMAIL_TRANSPORT: z.enum(['smtp', 'resend', 'log']).default('smtp'),
+    EMAIL_TRANSPORT: z.enum(['smtp', 'resend', 'relay', 'log']).default('smtp'),
+    // Signed HTTPS relay (api/mail-relay.js on Vercel) for hosts that block outbound SMTP.
+    MAIL_RELAY_URL: url.optional(),
+    MAIL_RELAY_SECRET: z.string().optional().default(''),
     SMTP_URL: z.string().optional().default(''),
     RESEND_API_KEY: z.string().optional().default(''),
     EMAIL_FROM: z.string().min(3),
 
+    // `disabled` only on hosting without room for ClamAV: uploads are then limited to raster images.
+    FILE_SCANNING: z.enum(['clamav', 'disabled']).default('clamav'),
     CLAMAV_HOST: z.string().default('localhost'),
     CLAMAV_PORT: z.coerce.number().int().default(3310),
 
@@ -60,13 +65,13 @@ const schema = z
           ctx.addIssue({ code: 'custom', path: [key], message: 'must use https in production' });
         }
       }
-      // Production email: Resend (needs an owned domain) or SMTP over implicit TLS (smtps://), e.g.
-      // a dedicated Gmail account with an app password when no domain is available.
+      // Production email: Resend (needs an owned domain), SMTP over implicit TLS (smtps://), or the
+      // signed HTTPS relay when the host blocks SMTP ports.
       if (env.EMAIL_TRANSPORT === 'log') {
         ctx.addIssue({
           code: 'custom',
           path: ['EMAIL_TRANSPORT'],
-          message: 'must be "resend" or "smtp" in production',
+          message: 'must be "resend", "smtp" or "relay" in production',
         });
       }
       if (env.EMAIL_TRANSPORT === 'smtp' && !env.SMTP_URL.startsWith('smtps://')) {
@@ -97,6 +102,24 @@ const schema = z
         path: ['RESEND_API_KEY'],
         message: 'required when EMAIL_TRANSPORT=resend',
       });
+    }
+    if (env.EMAIL_TRANSPORT === 'relay') {
+      if (!env.MAIL_RELAY_URL) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MAIL_RELAY_URL'],
+          message: 'required when EMAIL_TRANSPORT=relay',
+        });
+      } else if (env.NODE_ENV === 'production' && !env.MAIL_RELAY_URL.startsWith('https://')) {
+        ctx.addIssue({ code: 'custom', path: ['MAIL_RELAY_URL'], message: 'must use https' });
+      }
+      if (env.MAIL_RELAY_SECRET.length < 32) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MAIL_RELAY_SECRET'],
+          message: 'must be at least 32 characters when EMAIL_TRANSPORT=relay',
+        });
+      }
     }
     if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) {
       ctx.addIssue({

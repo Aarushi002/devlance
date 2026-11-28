@@ -4,6 +4,7 @@ import { fileTypeFromBuffer } from 'file-type';
 import { prisma, type Tx } from '../../db/client.js';
 import { withUserContext } from '../../db/context.js';
 import type { Actor } from '../../http/context.js';
+import { env } from '../../config/env.js';
 import { errors } from '../../http/errors.js';
 import { enqueue } from '../../jobs/queue.js';
 import { logger } from '../../lib/logger.js';
@@ -19,6 +20,9 @@ import {
   allowedTypes,
 } from './file-policy.js';
 
+/** False on free hosting without ClamAV: only raster images are accepted (file-policy.ts). */
+const scanningEnabled = env.FILE_SCANNING === 'clamav';
+
 /** Most uploads a single user may have waiting for upload/scan at once. */
 const MAX_PENDING_PER_USER = 20;
 
@@ -27,8 +31,11 @@ export async function createUpload(
   input: { purpose: FilePurpose; fileName: string; sizeBytes: number; contentType: string },
 ) {
   const fileName = sanitizeFileName(input.fileName);
-  if (!isDeclaredTypeAllowed(input.purpose, fileName)) {
-    throw errors.validation([{ path: 'fileName', message: 'This file type is not allowed here.' }]);
+  if (!isDeclaredTypeAllowed(input.purpose, fileName, scanningEnabled)) {
+    const message = scanningEnabled
+      ? 'This file type is not allowed here.'
+      : 'Only PNG, JPEG and WebP images can be uploaded on this demo.';
+    throw errors.validation([{ path: 'fileName', message }]);
   }
   if (input.sizeBytes > UPLOAD_LIMITS.maxBytes[input.purpose]) {
     throw errors.validation([{ path: 'sizeBytes', message: 'This file is too large.' }]);
@@ -148,7 +155,7 @@ export async function scanUploadedFile(fileId: string): Promise<void> {
   let mime = detected?.mime as string | undefined;
   if (!mime && isPlainUtf8Text(bytes)) mime = 'text/plain';
   const allowed = mime
-    ? matchDetectedType(file.purpose as FilePurpose, file.originalName, mime)
+    ? matchDetectedType(file.purpose as FilePurpose, file.originalName, mime, scanningEnabled)
     : null;
   if (!allowed) {
     return rejectFile(
@@ -159,9 +166,12 @@ export async function scanUploadedFile(fileId: string): Promise<void> {
     );
   }
 
-  const scan = await scanBuffer(bytes);
-  if (!scan.clean)
-    return rejectFile(file.id, file.storageKey, `malware: ${scan.signature}`, file.ownerId);
+  // Without a scanner only magic-byte-verified raster images reach this point (see above).
+  if (scanningEnabled) {
+    const scan = await scanBuffer(bytes);
+    if (!scan.clean)
+      return rejectFile(file.id, file.storageKey, `malware: ${scan.signature}`, file.ownerId);
+  }
 
   const finalKey = `files/${file.id}`;
   await storage.copyObject(file.storageKey, finalKey);

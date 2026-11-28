@@ -1,136 +1,110 @@
 # Deployment
 
-> Status: **configuration written, nothing deployed.** Prices were checked on the providers' pricing
-> pages on 2026-11-28 and are estimates; confirm them in each dashboard before approving. No paid
-> service is activated without the owner's explicit approval.
+> Status: **configuration written, nothing deployed.** Owner decision (2026-11-28): no custom
+> domain and **free plans only**. Free-tier limits were checked on the providers' sites on
+> 2026-11-28 and can change. This setup is a **reduced demo**, not suitable for real users, and is
+> **NOT READY FOR PRODUCTION**.
 
-## 1. Topology (no custom domain)
-
-The owner chose not to buy a domain, so everything is served from free provider hostnames.
+## 1. Topology (free plans, no domain)
 
 ```mermaid
 flowchart TB
-  U[Browser] -->|https://devlance.vercel.app| VERCEL[Vercel Hobby<br/>static site + rewrites]
-  VERCEL -->|/api/* and /socket.io/* rewritten| RENDER[Render web service<br/>devlance-api.onrender.com]
-  RENDER --> PG[(Render PostgreSQL 17<br/>private network only)]
-  WORKER[Render background worker<br/>worker + clamd] --> PG
-  RENDER --> R2[(Cloudflare R2<br/>private bucket)]
-  WORKER --> R2
-  U -->|presigned upload/download| R2
-  WORKER --> GMAIL[Gmail SMTP<br/>dedicated account]
+  U[Browser] -->|https://devlance.vercel.app| VERCEL[Vercel Hobby<br/>static site + rewrites + mail relay function]
+  VERCEL -->|/api/* and /socket.io/* rewritten| RENDER[Render free web service<br/>API + job worker in one container]
+  RENDER --> NEON[(Neon free Postgres)]
+  RENDER --> B2[(Backblaze B2 free<br/>private bucket)]
+  U -->|presigned upload/download| B2
+  RENDER -->|signed HTTPS POST /api/mail-relay| VERCEL
+  VERCEL -->|SMTP over TLS| GMAIL[Gmail<br/>dedicated account]
 ```
 
-- **One origin for the browser.** Vercel rewrites `/api/*` and `/socket.io/*` to the Render API,
-  so the browser only ever talks to `https://<project>.vercel.app`. The session cookie is
-  first-party there. Without this, the site and API would be on two different registrable domains,
-  and browsers that block third-party cookies would break sign-in.
-- **Real-time** uses Socket.IO long-polling through the rewrite; Vercel rewrites do not carry
-  WebSockets. The server pings every 15 s so each poll ends well inside proxy timeouts.
-- **Email** goes through SMTP over TLS from a dedicated Gmail account (app password). Resend is not
-  usable without an owned domain. Gmail allows roughly 500 messages per day, enough for a demo.
-- `vercel.json` hard-codes the Render hostname `devlance-api.onrender.com`. If Render assigns a
-  different one (the name may be taken), update both rewrites and redeploy.
-- Configuration files: [`vercel.json`](../vercel.json), [`render.yaml`](../render.yaml) (Render
-  Blueprint), [`Dockerfile`](../Dockerfile) (targets `api` and `worker`, the worker being the default).
-
-## 2. Cost estimate (per month)
-
-| Item | Plan | Estimate |
+| Piece | Service | Why |
 |---|---|---|
-| Vercel | Hobby (non-commercial use only; Pro is needed once the site earns money) | $0 |
-| Render API | `0.5c-512mb` (Singapore) | ≈ $7 |
-| Render worker + ClamAV | `1c-2g` (ClamAV needs about 1.5 GB) | ≈ $25 |
-| Render Postgres | `0.1c-256mb`, PostgreSQL 17 | ≈ $6 |
-| Cloudflare R2 | free up to 10 GB storage (Cloudflare asks for a payment method to enable R2) | $0 |
-| Gmail | a new free Google account used only for sending | $0 |
+| Website | Vercel Hobby | free static hosting; rewrites keep the browser on one origin |
+| API + worker | Render free web service, Dockerfile default target | Render has no free background workers, so the worker runs as a second process in the same container (each process keeps its own database role) |
+| Database | Neon free (1 GB, no card) | Render's free Postgres is deleted after 30 days |
+| Files | Backblaze B2 free (10 GB) | no card needed; S3-compatible with CORS |
+| Email | Gmail via a signed relay function on Vercel | Render's free plan blocks outbound SMTP ports; Resend needs an owned domain |
 
-Total ≈ **US$38 per month**, inside the ₹3,000–5,000 budget.
+### What the free setup gives up
 
-## 3. Owner setup checklist
+- **No malware scanning.** ClamAV needs about 1.5 GB of memory and the free plan has 512 MB. With
+  `FILE_SCANNING=disabled`, uploads are limited to PNG, JPEG and WebP images, still verified by
+  their magic bytes. Documents, PDFs and archives are refused.
+- **Cold starts.** The API sleeps after 15 idle minutes; the next visitor waits about a minute, and
+  Vercel's rewrite may time out on that first request. Background jobs (emails, cleanups) also
+  pause while it sleeps.
+- **Real-time** uses Socket.IO long-polling through the rewrite (no WebSockets).
+- **Small limits:** Neon 1 GB storage, Gmail about 500 emails per day, B2 10 GB.
+- **Backups:** only Neon's own short restore window; no nightly encrypted dump (KI-020).
 
-Secrets go only into provider dashboards. Never paste them into chat, issues or commits.
+## 2. Owner setup checklist
 
-1. **Sending email account.**
-   - Create a new Google account just for DevLance (keeps your personal address private).
+Secrets go only into provider dashboards (or your own terminal). Never paste them into chat,
+issues or commits.
+
+1. **Gmail sending account** (a dedicated account, not a personal one).
    - Turn on 2-Step Verification, then create an **App password** (Google Account → Security).
-   - The SMTP URL is `smtps://<address>:<app-password-without-spaces>@smtp.gmail.com:465`.
-2. **Cloudflare R2.**
-   - Create a private bucket, for example `devlance-files`. Do not enable public access.
-   - Under the bucket's **Settings → CORS policy**, allow origin `https://<project>.vercel.app`,
-     methods `PUT` and `GET`, header `content-type`, max age 600.
-   - Under **Manage R2 API tokens**, create an **Object Read & Write** token for this bucket only.
-3. **Vercel** (first, to learn the site's address).
-   - Import the GitHub repository with the repository root as the root directory; `vercel.json`
-     supplies the build settings. Name the project `devlance` if it is free.
-   - Note the production address, for example `https://devlance.vercel.app`.
-   - Leave `VITE_PUBLIC_API_URL` unset (same origin). Set `VITE_PUBLIC_SITE_URL` to the address.
-4. **Render.**
-   - Add a payment card, then **New → Blueprint** and choose this GitHub repository. Render reads
-     `render.yaml` and creates `devlance-db`, `devlance-api`, `devlance-worker` and the
-     `devlance-shared` environment group.
-   - Check the API's address. If it is not `devlance-api.onrender.com`, update `vercel.json`.
-   - The first API deploy fails its pre-deploy step until the database roles exist (step 5).
-5. **Database roles** (one time).
-   - In Render, open `devlance-db` → **Connect** and copy the connection strings into a local,
-     uncommitted file. Do not paste them into chat.
-   - Allow your IP temporarily under the database's **Access Control**, run
-     `infrastructure/sql/roles.sql` with new strong passwords for `devlance_migrator`,
-     `devlance_app` and `devlance_worker`, then remove your IP again.
-   - If the Render database user is not allowed to `CREATE ROLE`, stop and report it (KI-018).
-6. **Render environment values** (dashboard only). `<site>` is the Vercel address from step 3.
+   - The SMTP URL is `smtps://<gmail-user>%40gmail.com:<app-password-without-spaces>@smtp.gmail.com:465`
+     (the `@` in the address is written as `%40`).
+2. **Relay secret.** Generate one random value in your own terminal and keep it for steps 4 and 6:
+   `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+3. **Neon.** Create a project (region: Singapore, PostgreSQL 17).
+   - Run `infrastructure/sql/neon-setup.sql` in the Neon SQL editor (two parts), typing new strong
+     passwords for `devlance_migrator`, `devlance_app` and `devlance_worker` into the editor only.
+     The final check must show `rolbypassrls = false` for all three (KI-018).
+   - Build three **direct** (not pooled) connection strings, one per role, with `sslmode=require`.
+4. **Vercel** (project `devlance`). Under **Settings → Environment Variables**, Production:
+   - `VITE_PUBLIC_SITE_URL=https://devlance.vercel.app` (public, already set)
+   - `MAIL_RELAY_SECRET` (step 2), `SMTP_URL` (step 1), `EMAIL_FROM=DevLance <the Gmail address>`
+5. **Backblaze B2.** Create a **private** bucket (for example `devlance-files-<random>`, names are
+   global) and an **application key** limited to that bucket with read and write access. Note the
+   bucket's S3 endpoint (for example `https://s3.us-west-004.backblazeb2.com`) and region
+   (`us-west-004`). The API sets the bucket's CORS rule itself at start-up.
+6. **Render.** **New → Blueprint**, choose this repository; Render reads `render.yaml` and creates
+   the free `devlance-api` service. Enter in its environment:
 
-   | Where | Key | Value |
-   |---|---|---|
-   | `devlance-api` and `devlance-worker` | `API_PUBLIC_URL` | `https://<site>` (the API is reached through the site) |
-   | both | `WEB_ORIGIN` | `https://<site>` |
-   | `devlance-api` | `DATABASE_URL` | internal URL as `devlance_app` |
-   | `devlance-api` | `MIGRATION_DATABASE_URL` | internal URL as `devlance_migrator` |
-   | both | `WORKER_DATABASE_URL` | internal URL as `devlance_worker` |
-   | `devlance-worker` | `DATABASE_URL` | internal URL as `devlance_worker` |
-   | `devlance-shared` | `S3_ENDPOINT` | `https://<account-id>.r2.cloudflarestorage.com` |
-   | `devlance-shared` | `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | from step 2 |
-   | `devlance-shared` | `SMTP_URL` | from step 1 |
-   | `devlance-shared` | `EMAIL_FROM` | `DevLance <the Gmail address>` |
+   | Key | Value |
+   |---|---|
+   | `API_PUBLIC_URL`, `WEB_ORIGIN` | `https://devlance.vercel.app` |
+   | `DATABASE_URL` | Neon direct URL as `devlance_app` |
+   | `WORKER_DATABASE_URL` | Neon direct URL as `devlance_worker` |
+   | `MIGRATION_DATABASE_URL` | Neon direct URL as `devlance_migrator` |
+   | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET` | from step 5 |
+   | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | the B2 application key ID and key |
+   | `MAIL_RELAY_URL` | `https://devlance.vercel.app/api/mail-relay` |
+   | `MAIL_RELAY_SECRET` | step 2 (same value as on Vercel) |
+   | `EMAIL_FROM` | `DevLance <the Gmail address>` |
 
-   - `BETTER_AUTH_SECRET` is generated by Render inside `devlance-shared`.
-   - Google sign-in is optional: add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to `devlance-api`,
-     use `https://<site>/api/auth/callback/google` as the redirect URI, and set
-     `VITE_PUBLIC_GOOGLE_ENABLED=true` on Vercel.
-7. **Redeploy** the API, then the Vercel site.
+   `BETTER_AUTH_SECRET` is generated by Render. If Render names the service anything other than
+   `devlance-api.onrender.com`, update both rewrites in `vercel.json`.
+7. **Redeploy** Vercel after its variables are set.
 8. **First super admin.** Run `npm run admin:provision -w @devlance/api` from your computer with
    `MIGRATION_DATABASE_URL` set in your local shell, then enrol MFA at the first sign-in.
 
-## 4. Verification after deployment (required before any "ready" claim)
+## 3. Verification after deployment
 
-- `https://<site>/api/v1/health/ready` returns 200 through the rewrite.
-- Sign up, receive the verification email, sign in. The cookie is `Secure`, `HttpOnly` and scoped to
-  the Vercel host.
-- Real-time: a message from a second user appears without reloading (long-polling).
-- Log the client IP the API sees (`req.ip`) and confirm `TRUST_PROXY_HOPS=2` yields the browser's IP,
-  not a Vercel address. Rate limits depend on it.
+- `https://devlance.vercel.app/api/v1/health/ready` returns 200 (allow a minute after sleep).
+- Sign up, receive the verification email from the Gmail account, sign in. The cookie is `Secure`,
+  `HttpOnly` and scoped to the Vercel host.
+- A message from a second user appears without reloading (long-polling).
+- Log `req.ip` once and confirm `TRUST_PROXY_HOPS=2` yields the browser's IP.
 - A second user cannot read the first user's records (repeat the access-control smoke tests).
-- An uploaded file moves from quarantine to clean; the EICAR test file is rejected.
+- A PNG upload becomes available; a PDF upload is refused with the "images only" message.
+- `POST /api/mail-relay` without a valid signature returns 401.
 - Run the bundle secret scan against the deployed build and an OWASP ZAP baseline against the site.
-- **Launch gate 5:** restore a Render backup into a separate database and run the verification
-  script. Until this passes, the deployment is a demo and **NOT READY FOR PRODUCTION**.
+- **Launch gate 5:** restore from Neon's history into a branch and run the verification script.
 
-## 5. Backups
+## 4. Releases and rollback
 
-- Render's Hobby workspace gives 3-day point-in-time recovery and 7-day logical backups for paid
-  databases. That is shorter than the 30-day target.
-- The independent nightly encrypted `pg_dump` to a separate R2 bucket is **not implemented yet**
-  (KI-020).
-
-## 6. Releases and rollback
-
-- Pushes to `main` run CI on GitHub. Render and Vercel deploy `main` automatically after their own
-  builds; Render runs `npm run db:deploy:prod` (migrations, then the job-queue schema) before
-  switching traffic.
+- Pushes to `main` run CI on GitHub; Vercel and Render deploy `main` automatically. The container
+  applies migrations and the job-queue schema when it starts.
 - Rollback: redeploy the previous Render deploy and promote the previous Vercel deployment. Schema
   changes follow expand/contract, so the previous release still works with the new schema.
 
-## 7. Moving to a custom domain later
+## 5. Moving to paid hosting later
 
-Buy a domain, point `www` at Vercel, switch email to Resend (`EMAIL_TRANSPORT=resend`,
-`RESEND_API_KEY`), and update `API_PUBLIC_URL`, `WEB_ORIGIN`, the R2 CORS origin and the Google
-redirect URI. The rewrites can stay.
+The Dockerfile keeps the `api` and `worker` (with ClamAV) targets. With paid plans: run them as
+separate Render services, set `FILE_SCANNING=clamav`, move email to Resend with an owned domain,
+and add the nightly encrypted backup job. Git history (commit "Add Vercel + Render hosting without
+a custom domain") has the paid `render.yaml`.

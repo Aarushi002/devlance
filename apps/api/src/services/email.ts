@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { brand } from '@devlance/shared';
 import nodemailer, { type Transporter } from 'nodemailer';
 import { Resend } from 'resend';
@@ -30,6 +31,27 @@ export async function sendEmail(message: EmailMessage): Promise<void> {
       resend ??= new Resend(env.RESEND_API_KEY);
       const { error } = await resend.emails.send({ from: env.EMAIL_FROM, ...message });
       if (error) throw new Error(`Email provider rejected message: ${error.name}`);
+      break;
+    }
+    case 'relay': {
+      // Body and timestamp are signed with a shared secret; the relay rejects stale or unsigned
+      // requests (see api/mail-relay.js). The relay chooses the sender address itself.
+      const body = JSON.stringify(message);
+      const timestamp = String(Date.now());
+      const signature = createHmac('sha256', env.MAIL_RELAY_SECRET)
+        .update(`${timestamp}.${body}`)
+        .digest('hex');
+      const res = await fetch(env.MAIL_RELAY_URL!, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-relay-timestamp': timestamp,
+          'x-relay-signature': signature,
+        },
+        body,
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!res.ok) throw new Error(`Email relay returned ${res.status}`);
       break;
     }
     case 'log':

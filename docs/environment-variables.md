@@ -26,10 +26,13 @@ to start with missing or placeholder secrets in production.
 | `S3_BUCKET` | Private bucket name | yes | no | — | all | — |
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | Bucket-scoped R2 API token | yes | **yes** | Cloudflare R2 → Manage API tokens (Object Read & Write, this bucket only) | all | yes |
 | `S3_FORCE_PATH_STYLE` | `true` for SeaweedFS/R2 | no | no | — | all | — |
-| `EMAIL_TRANSPORT` | `smtp` (local, or production over `smtps://`), `resend` (production with an owned domain), `log` (tests) | yes | no | — | all | — |
+| `EMAIL_TRANSPORT` | `smtp` (local, or production over `smtps://`), `resend` (production with an owned domain), `relay` (free hosting), `log` (tests) | yes | no | — | all | — |
 | `SMTP_URL` | Mailpit locally; in production `smtps://<gmail>:<app-password>@smtp.gmail.com:465` | when smtp | **yes** in production | Google Account → App passwords | dev, prod | yes: revoke the app password |
 | `RESEND_API_KEY` | Sending-only API key | when resend | **yes** | Resend → API Keys | staging, prod | yes |
 | `EMAIL_FROM` | Verified sender, e.g. `DevLance <no-reply@example.com>` | yes | no | Resend verified domain | all | — |
+| `FILE_SCANNING` | `clamav` (default) or `disabled` (free hosting: images only, no scan) | no | no | — | all | — |
+| `MAIL_RELAY_URL` | Signed relay endpoint when `EMAIL_TRANSPORT=relay` (`https://<site>/api/mail-relay`) | when relay | no | — | prod (free) | — |
+| `MAIL_RELAY_SECRET` | HMAC key shared by the API and the Vercel relay (≥ 32 chars) | when relay | **yes** | generate locally | prod (free) | yes: change on both sides |
 | `CLAMAV_HOST` / `CLAMAV_PORT` | clamd address | yes | no | — | all | — |
 | `SENTRY_DSN` | Error reporting (not yet wired, KI) | no | no (DSNs are public) | Sentry project | staging, prod | — |
 | `TRUST_PROXY_HOPS` | Proxies in front of the API (Vercel rewrite + Render: `2`; Render alone: `1`) | yes in prod | no | — | prod | — |

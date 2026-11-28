@@ -1,3 +1,4 @@
+import { env } from '../../config/env.js';
 import {
   PLATFORM_SETTING_KEYS,
   platformSettingSchemas,
@@ -72,7 +73,7 @@ export async function overview(actor: Actor) {
     }),
     prisma.$queryRaw<{ m: Record<string, number> }[]>`SELECT admin_platform_metrics() AS m`,
     prisma.$queryRaw`SELECT 1`.then(() => true).catch(() => false),
-    pingClamd(),
+    env.FILE_SCANNING === 'clamav' ? pingClamd() : Promise.resolve(false),
   ]);
   const signups = await prisma.$queryRaw<{ day: Date; count: bigint }[]>`
     SELECT date_trunc('day', created_at) AS day, count(*) AS count

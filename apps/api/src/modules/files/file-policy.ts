@@ -53,15 +53,28 @@ export const allowedTypes: Record<FilePurpose, AllowedType[]> = {
   DELIVERABLE: [...IMAGES, ...DOCUMENTS, ZIP],
 };
 
+/**
+ * Types accepted for a purpose. Without a malware scanner (free hosting, FILE_SCANNING=disabled)
+ * only raster images are accepted: documents and archives are the usual malware carriers, and
+ * images are still verified by their magic bytes.
+ */
+export function typesFor(purpose: FilePurpose, scanningEnabled: boolean): AllowedType[] {
+  return scanningEnabled ? allowedTypes[purpose] : allowedTypes[purpose].filter((t) => t.inline);
+}
+
 export function extensionOf(fileName: string): string {
   const dot = fileName.lastIndexOf('.');
   return dot === -1 ? '' : fileName.slice(dot + 1).toLowerCase();
 }
 
 /** Pre-upload check on declared metadata (cheap early rejection; not trusted for security). */
-export function isDeclaredTypeAllowed(purpose: FilePurpose, fileName: string): boolean {
+export function isDeclaredTypeAllowed(
+  purpose: FilePurpose,
+  fileName: string,
+  scanningEnabled = true,
+): boolean {
   const ext = extensionOf(fileName);
-  return allowedTypes[purpose].some((t) => t.extensions.includes(ext));
+  return typesFor(purpose, scanningEnabled).some((t) => t.extensions.includes(ext));
 }
 
 /** Post-upload check on the detected type and the extension together. */
@@ -69,10 +82,13 @@ export function matchDetectedType(
   purpose: FilePurpose,
   fileName: string,
   detectedMime: string,
+  scanningEnabled = true,
 ): AllowedType | null {
   const ext = extensionOf(fileName);
   return (
-    allowedTypes[purpose].find((t) => t.mime === detectedMime && t.extensions.includes(ext)) ?? null
+    typesFor(purpose, scanningEnabled).find(
+      (t) => t.mime === detectedMime && t.extensions.includes(ext),
+    ) ?? null
   );
 }
 
