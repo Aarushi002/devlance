@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { authClient, authErrorMessage } from '../../lib/auth-client';
 import { Button } from '../../components/ui/button';
 import { Alert, Loading } from '../../components/ui/feedback';
-import { Checkbox, Field, Input } from '../../components/ui/field';
+import { Checkbox, Field, Input, PasswordInput } from '../../components/ui/field';
 import { AuthHeading, safeRedirect } from './auth-layout';
 
 export function TwoFactorPage() {
@@ -224,9 +224,8 @@ export function ResetPasswordPage() {
       >
         <Field label="New password" hint="At least 12 characters." required>
           {(p) => (
-            <Input
+            <PasswordInput
               {...p}
-              type="password"
               autoComplete="new-password"
               minLength={12}
               maxLength={128}

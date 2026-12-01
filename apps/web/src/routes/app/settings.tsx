@@ -8,7 +8,7 @@ import { useAccount, useRefreshAccount, type Account } from '../../lib/session';
 import { Button } from '../../components/ui/button';
 import { PageHeader, Section, Tabs } from '../../components/ui/data';
 import { Alert, Loading } from '../../components/ui/feedback';
-import { Checkbox, Field, Input } from '../../components/ui/field';
+import { Checkbox, Field, Input, PasswordInput } from '../../components/ui/field';
 import { ConfirmDialog } from '../../components/ui/overlay';
 import { toast } from '../../components/ui/toast';
 
@@ -134,9 +134,8 @@ function TwoFactor({ account }: { account: Account }) {
           >
             <Field label="Confirm with your password" className="flex-1">
               {(p) => (
-                <Input
+                <PasswordInput
                   {...p}
-                  type="password"
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -183,9 +182,8 @@ function TwoFactor({ account }: { account: Account }) {
         >
           <Field label="Confirm with your password" className="flex-1">
             {(p) => (
-              <Input
+              <PasswordInput
                 {...p}
-                type="password"
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -292,9 +290,8 @@ function SecurityTab({ account }: { account: Account }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Current password">
               {(p) => (
-                <Input
+                <PasswordInput
                   {...p}
-                  type="password"
                   autoComplete="current-password"
                   value={pw.current}
                   onChange={(e) => setPw({ ...pw, current: e.target.value })}
@@ -303,9 +300,8 @@ function SecurityTab({ account }: { account: Account }) {
             </Field>
             <Field label="New password" hint="At least 12 characters.">
               {(p) => (
-                <Input
+                <PasswordInput
                   {...p}
-                  type="password"
                   autoComplete="new-password"
                   minLength={12}
                   value={pw.next}

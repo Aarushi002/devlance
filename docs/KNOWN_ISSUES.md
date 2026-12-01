@@ -23,6 +23,6 @@
 | KI-019 | Migrations need the migrator URL from an operator machine (the Neon Function never holds it) | Low | Accepted; documented in docs/deployment.md |
 | KI-020 | Nightly encrypted `pg_dump` to R2 not implemented; Render Hobby keeps only 3 days of point-in-time recovery | High (30-day retention target) | Open |
 | KI-021 | Client IP behind Vercel rewrite → Neon Functions proxy → loopback adapter not yet confirmed; per-IP rate limits depend on `TRUST_PROXY_HOPS` (set to 3) | Medium | Verify on the live site |
-| KI-022 | Free hosting: email via signed Vercel relay → Gmail (≈ 500/day); real-time by long-polling through Vercel rewrites; cold starts after idle eviction | Medium | Verify on the live site |
+| KI-022 | Free hosting: email via signed Vercel relay → Gmail (≈ 500/day). Verified 2026-12-01: the verification email arrives, but in the spam folder (new Gmail sender, no domain of its own) | Medium | Recipients mark it "Not spam"; a custom domain with SPF/DKIM/DMARC (Resend) fixes it |
 | KI-023 | Free hosting has no malware scanning (`FILE_SCANNING=disabled`): uploads are limited to magic-byte-verified PNG/JPEG/WebP images; documents and archives are refused | High (feature reduced) | Accepted for the free demo; paid hosting restores ClamAV |
 | KI-024 | Socket.IO session state is per process; if Neon Functions runs several isolates, polling requests can land on another isolate and some live updates are missed | Medium | Accepted for the demo; a shared adapter (Postgres) fixes it |

@@ -5,7 +5,7 @@ import { authClient, authErrorMessage } from '../../lib/auth-client';
 import { privateMeta } from '../../lib/seo';
 import { Button } from '../../components/ui/button';
 import { Alert } from '../../components/ui/feedback';
-import { Field, Input, RadioCards } from '../../components/ui/field';
+import { Field, Input, PasswordInput, RadioCards } from '../../components/ui/field';
 import { AuthHeading } from './auth-layout';
 
 export const meta = () => privateMeta('Create an account');
@@ -141,9 +141,8 @@ export default function SignUp() {
           required
         >
           {(p) => (
-            <Input
+            <PasswordInput
               {...p}
-              type="password"
               autoComplete="new-password"
               minLength={12}
               maxLength={128}

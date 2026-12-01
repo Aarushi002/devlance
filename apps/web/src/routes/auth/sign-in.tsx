@@ -5,7 +5,7 @@ import { authClient, authErrorMessage } from '../../lib/auth-client';
 import { privateMeta } from '../../lib/seo';
 import { Button } from '../../components/ui/button';
 import { Alert } from '../../components/ui/feedback';
-import { Field, Input } from '../../components/ui/field';
+import { Field, Input, PasswordInput } from '../../components/ui/field';
 import { AuthHeading, safeRedirect } from './auth-layout';
 
 export const meta = () => privateMeta('Sign in');
@@ -80,9 +80,8 @@ export default function SignIn() {
         </Field>
         <Field label="Password" required>
           {(p) => (
-            <Input
+            <PasswordInput
               {...p}
-              type="password"
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
