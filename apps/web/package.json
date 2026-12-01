@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "react-router dev --port 5173 --strictPort",
-    "build": "react-router build && node ../../scripts/scan-bundle-secrets.mjs build && node ../../scripts/remove-sourcemaps.mjs build",
+    "build": "react-router build && node ../../scripts/add-csp-hashes.mjs build/client && node ../../scripts/scan-bundle-secrets.mjs build && node ../../scripts/remove-sourcemaps.mjs build",
     "preview": "vite preview --outDir build/client --port 4173",
     "typecheck": "react-router typegen && tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
