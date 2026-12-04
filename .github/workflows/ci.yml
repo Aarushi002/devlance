@@ -41,7 +41,7 @@ jobs:
       TEST_WORKER_DATABASE_URL: postgresql://devlance_worker:ci_worker_password@localhost:5432/devlance_test
       TEST_MIGRATION_DATABASE_URL: postgresql://devlance_migrator:ci_migrator_password@localhost:5432/devlance_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -73,7 +73,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Gitleaks (full history, all branches)
@@ -103,7 +103,7 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: github/codeql-action/init@v3
         with:
           languages: javascript-typescript
