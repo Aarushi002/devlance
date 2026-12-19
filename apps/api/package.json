@@ -25,26 +25,26 @@
     "build:neon": "npm run build && esbuild dist/neon-function.js dist/worker.js --bundle --platform=node --format=esm --target=node24 --outdir=dist/neon-fn --out-extension:.js=.mjs --entry-names=[name] --log-level=warning --banner:js=\"import { createRequire as __devlanceRequire } from 'node:module'; const require = __devlanceRequire(import.meta.url);\" && node -e \"require('fs').renameSync('dist/neon-fn/neon-function.mjs','dist/neon-fn/index.mjs')\""
   },
   "dependencies": {
-    "@asteasolutions/zod-to-openapi": "^9.1.0",
-    "@aws-sdk/client-s3": "^3.1179.0",
-    "@aws-sdk/s3-request-presigner": "^3.1179.0",
+    "@asteasolutions/zod-to-openapi": "^9.3.0",
+    "@aws-sdk/client-s3": "^3.1191.0",
+    "@aws-sdk/s3-request-presigner": "^3.1191.0",
     "@devlance/shared": "0.0.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
-    "@sentry/node": "^11.20.0",
-    "better-auth": "1.7.28",
+    "@sentry/node": "^11.27.0",
+    "better-auth": "1.7.30",
     "cors": "^2.8.6",
     "express": "^5.3.0",
     "file-type": "^22.3.0",
     "helmet": "^8.3.0",
-    "nodemailer": "^10.6.1",
+    "nodemailer": "^10.6.7",
     "pg": "^8.23.1",
-    "pg-boss": "^12.40.0",
+    "pg-boss": "^12.42.1",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
     "prisma": "7.10.1",
-    "rate-limiter-flexible": "^11.6.1",
-    "resend": "^6.41.0",
+    "rate-limiter-flexible": "^11.8.0",
+    "resend": "^6.45.0",
     "socket.io": "^4.8.4",
     "zod": "^4.6.7"
   },
@@ -57,6 +57,6 @@
     "esbuild": "^0.28.2",
     "socket.io-client": "^4.8.4",
     "supertest": "^7.3.2",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   }
 }
